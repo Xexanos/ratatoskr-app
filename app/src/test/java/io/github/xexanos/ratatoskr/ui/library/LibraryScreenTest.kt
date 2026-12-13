@@ -17,6 +17,8 @@ import androidx.compose.ui.test.performClick
 import io.github.xexanos.ratatoskr.R
 import io.github.xexanos.ratatoskr.network.domain.LibraryItemSummary
 import io.github.xexanos.ratatoskr.network.domain.Progress
+import io.github.xexanos.ratatoskr.network.domain.RatatoskrError
+import io.github.xexanos.ratatoskr.ui.UiError
 import io.github.xexanos.ratatoskr.ui.theme.RatatoskrTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -25,11 +27,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.IOException
 
 /**
- * That a failed load-more announces itself and stays a single tap target (issue #132). The
- * goldens see the banner but not its live region, and the accessibility-framework checks read a
- * live region as a behaviour rather than a structural violation.
+ * That a failed load-more announces itself and stays a single tap target (issue #132), and that
+ * a whole-screen load failure announces itself too (issue #151). The goldens see the banner but
+ * not its live region, and the accessibility-framework checks read a live region as a behaviour
+ * rather than a structural violation.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -87,6 +91,18 @@ class LibraryScreenTest {
         liveRegions()[0].assertHasClickAction().performClick()
 
         assertEquals("expected the banner itself to be the retry target", beforeTap + 1, retries)
+    }
+
+    @Test
+    fun `a failed library load announces itself`() {
+        library(LibraryUiState(error = UiError.Domain(RatatoskrError.Network(IOException()))))
+
+        liveRegions().assertCountEquals(1)
+        liveRegions()[0].assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite),
+        )
+        liveRegions()[0].assert(hasText(str(R.string.library_error_title)))
+        liveRegions()[0].assert(hasText(str(R.string.error_network)))
     }
 
     @Test

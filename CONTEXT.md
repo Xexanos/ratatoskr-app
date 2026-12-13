@@ -94,6 +94,14 @@ scope: a failure confined to one section is retried by tapping the banner itself
 that blocks the flow gets its own button below it.
 _Avoid_: alert, toast, dialog (an error is never global)
 
+**Error screen**:
+The centred report that takes the place of a screen's content when its load failed and there is
+nothing to show, with a retry where the screen can reload. Announced when it appears, like an
+error banner: it replaces the loader after the screen has opened, on first load as much as after
+a retry, so normal traversal has already passed it. The retry is not part of the announcement.
+_Avoid_: error page, full-screen banner, empty state (emptiness is not a failure and is never
+announced)
+
 ### Actions
 
 **Pinned action**:
