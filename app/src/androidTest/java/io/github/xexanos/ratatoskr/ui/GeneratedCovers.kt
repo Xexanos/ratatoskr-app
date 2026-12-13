@@ -12,6 +12,7 @@ import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import androidx.annotation.ColorInt
 import java.io.ByteArrayOutputStream
 
 /**
@@ -25,11 +26,19 @@ import java.io.ByteArrayOutputStream
 object GeneratedCovers {
 
     private const val SIZE = 720
-    private const val MARGIN = 40f
-    private const val TEXT_INSET = 96
     private const val INK = 0xFFF3EBDA.toInt()
 
-    fun png(title: String, author: String, background: Int): ByteArray {
+    private const val FRAME_INSET = 40f
+    private const val INNER_FRAME_GAP = 14f
+    private const val TEXT_INSET = 96
+
+    // The title sits slightly above the middle (the optical centre), the author near the foot.
+    private const val TITLE_CENTRE_Y = SIZE * 0.44f
+    private const val RULE_GAP = 36f
+    private const val RULE_HALF_LENGTH = 60f
+    private const val AUTHOR_CENTRE_Y = SIZE - FRAME_INSET - 96f
+
+    fun png(title: String, author: String, @ColorInt background: Int): ByteArray {
         val bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(background)
@@ -39,8 +48,8 @@ object GeneratedCovers {
             color = INK
         }
         line.strokeWidth = 5f
-        canvas.drawRect(MARGIN, MARGIN, SIZE - MARGIN, SIZE - MARGIN, line)
-        val inner = MARGIN + 14f
+        canvas.drawRect(FRAME_INSET, FRAME_INSET, SIZE - FRAME_INSET, SIZE - FRAME_INSET, line)
+        val inner = FRAME_INSET + INNER_FRAME_GAP
         line.strokeWidth = 2f
         canvas.drawRect(inner, inner, SIZE - inner, SIZE - inner, line)
 
@@ -48,18 +57,17 @@ object GeneratedCovers {
         val titleLayout = centered(title, textWidth, sizePx = 84f, bold = true)
         val authorLayout = centered(author, textWidth, sizePx = 40f, bold = false)
 
-        // Title in the optical centre (slightly above the middle), author near the foot.
         canvas.save()
-        canvas.translate(TEXT_INSET.toFloat(), SIZE * 0.44f - titleLayout.height / 2f)
+        canvas.translate(TEXT_INSET.toFloat(), TITLE_CENTRE_Y - titleLayout.height / 2f)
         titleLayout.draw(canvas)
         canvas.restore()
 
-        val ruleY = SIZE * 0.44f + titleLayout.height / 2f + 36f
+        val ruleY = TITLE_CENTRE_Y + titleLayout.height / 2f + RULE_GAP
         line.strokeWidth = 3f
-        canvas.drawLine(SIZE / 2f - 60f, ruleY, SIZE / 2f + 60f, ruleY, line)
+        canvas.drawLine(SIZE / 2f - RULE_HALF_LENGTH, ruleY, SIZE / 2f + RULE_HALF_LENGTH, ruleY, line)
 
         canvas.save()
-        canvas.translate(TEXT_INSET.toFloat(), SIZE - MARGIN - 96f - authorLayout.height / 2f)
+        canvas.translate(TEXT_INSET.toFloat(), AUTHOR_CENTRE_Y - authorLayout.height / 2f)
         authorLayout.draw(canvas)
         canvas.restore()
 

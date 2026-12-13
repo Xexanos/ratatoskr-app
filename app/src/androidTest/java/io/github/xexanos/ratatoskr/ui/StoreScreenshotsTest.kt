@@ -85,6 +85,8 @@ class StoreScreenshotsTest {
     )
     private val played = books[0]
     private val playedPositionSeconds = 28_800.0
+    private val frankenstein = books[3]
+    private val janeEyre = books[6]
 
     // A single @Before: the assume must run before the server seeding, and JUnit 4 gives no
     // ordering guarantee between separate @Before methods.
@@ -113,8 +115,8 @@ class StoreScreenshotsTest {
             inProgressShelf = WireFixtures.inProgressShelfJson(
                 items = listOf(
                     played.json(progressPositionSeconds = playedPositionSeconds),
-                    byId.getValue("b4").json(progressPositionSeconds = 12_600.0),
-                    byId.getValue("b7").json(progressPositionSeconds = 51_300.0),
+                    frankenstein.json(progressPositionSeconds = 12_600.0),
+                    janeEyre.json(progressPositionSeconds = 51_300.0),
                 ),
             ),
             // The session describes the played book: the now-playing screen and the mini player
