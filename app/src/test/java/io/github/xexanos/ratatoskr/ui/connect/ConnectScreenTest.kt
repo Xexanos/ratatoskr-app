@@ -9,10 +9,13 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import io.github.xexanos.ratatoskr.R
 import io.github.xexanos.ratatoskr.network.domain.CertificateInfo
+import io.github.xexanos.ratatoskr.ui.UiTestTags
 import io.github.xexanos.ratatoskr.ui.theme.RatatoskrTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -168,5 +171,47 @@ class ConnectScreenTest {
             R.string.connect_action_trust,
             R.string.connect_action_cancel,
         )
+    }
+
+    // The scroll boundary (ux-design: Patterns, "Pinned actions"; issue #165). A short window
+    // stands in for the states where Connect's column outgrows the screen: the software keyboard
+    // open over the idle form, or a large font scale.
+    @Test
+    @Config(sdk = [35], qualifiers = "w360dp-h480dp")
+    fun aFormThatContinuesBehindThePinnedActionClosesWithAHairline() {
+        connect(ConnectUiState.Idle)
+
+        compose.onNodeWithTag(UiTestTags.SCROLL_BOUNDARY).assertExists()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w360dp-h800dp")
+    fun aFormThatFitsDrawsNoBoundary() {
+        connect(ConnectUiState.Idle)
+
+        compose.onNodeWithTag(UiTestTags.SCROLL_BOUNDARY).assertDoesNotExist()
+    }
+
+    // The URL field is the idle form's last element, so scrolling it into view reaches the end.
+    // Holds only while the form's trailing padding stays outside the scroll: inside, it is
+    // content, and the line would still promise more below than whitespace.
+    @Test
+    @Config(sdk = [35], qualifiers = "w360dp-h480dp")
+    fun theBoundaryGoesOnceTheFormIsScrolledToItsEnd() {
+        connect(ConnectUiState.Idle)
+
+        compose.onNodeWithTag(UiTestTags.CONNECT_SERVER_URL).performScrollTo()
+
+        compose.onNodeWithTag(UiTestTags.SCROLL_BOUNDARY).assertDoesNotExist()
+    }
+
+    // The boundary marks a region continuing behind an action; the wait pins none, so there is
+    // nothing for the line to sit above - even in a window the form outgrows.
+    @Test
+    @Config(sdk = [35], qualifiers = "w360dp-h480dp")
+    fun inspectingDrawsNoBoundary() {
+        connect(ConnectUiState.Inspecting)
+
+        compose.onNodeWithTag(UiTestTags.SCROLL_BOUNDARY).assertDoesNotExist()
     }
 }

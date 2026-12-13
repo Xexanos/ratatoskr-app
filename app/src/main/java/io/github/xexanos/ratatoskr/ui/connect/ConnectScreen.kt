@@ -6,6 +6,7 @@
 package io.github.xexanos.ratatoskr.ui.connect
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -57,6 +58,7 @@ import io.github.xexanos.ratatoskr.network.tls.CertificateInspector
 import io.github.xexanos.ratatoskr.ui.BannerKind
 import io.github.xexanos.ratatoskr.ui.InlineBanner
 import io.github.xexanos.ratatoskr.ui.KnotLoader
+import io.github.xexanos.ratatoskr.ui.ScrollBoundary
 import io.github.xexanos.ratatoskr.ui.UiTestTags
 import io.github.xexanos.ratatoskr.ui.rememberDelayedVisible
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -138,6 +140,7 @@ fun ConnectScreen(
     onReset: () -> Unit,
 ) {
     var url by rememberSaveable { mutableStateOf("https://") }
+    val formScroll = rememberScrollState()
 
     // The form scrolls; the action does not. Whichever action the state offers sits in the
     // bottom thumb zone (ux-design: Connect), and imePadding lifts it clear of the software
@@ -147,9 +150,13 @@ fun ConnectScreen(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                // Outside the scroll, where the other two are inside it: padding applied after
+                // verticalScroll is scrollable content, so a trailing 8 dp in there would keep
+                // the scroll boundary drawn when only whitespace is left below.
+                .padding(bottom = 8.dp)
+                .verticalScroll(formScroll)
                 .padding(horizontal = 24.dp)
-                .padding(top = 16.dp, bottom = 8.dp),
+                .padding(top = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // "Once the certificate shows, the brand steps aside - that screen belongs to the
@@ -241,6 +248,7 @@ fun ConnectScreen(
 
         ConnectActions(
             state = state,
+            formScroll = formScroll,
             onInspect = { onInspect(url) },
             onConfirm = onConfirm,
             onReset = onReset,
@@ -256,6 +264,7 @@ fun ConnectScreen(
 @Composable
 private fun ConnectActions(
     state: ConnectUiState,
+    formScroll: ScrollState,
     onInspect: () -> Unit,
     onConfirm: (String, String) -> Unit,
     onReset: () -> Unit,
@@ -268,7 +277,7 @@ private fun ConnectActions(
         // readOnly rather than disabled.
         ConnectUiState.Inspecting -> Unit
 
-        ConnectUiState.Idle, ConnectUiState.Trusted -> ThumbZone {
+        ConnectUiState.Idle, ConnectUiState.Trusted -> ThumbZone(formScroll) {
             Button(
                 onClick = onInspect,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -279,7 +288,7 @@ private fun ConnectActions(
         // trusting, text-only for cancelling. Both sit here rather than inside the certificate
         // card, which leaves the card to the facts alone and puts the decision on screen at every
         // height - inside the card, Cancel fell below the fold at 360x800.
-        is ConnectUiState.Confirm -> ThumbZone {
+        is ConnectUiState.Confirm -> ThumbZone(formScroll) {
             Button(
                 onClick = { onConfirm(s.baseUrl, s.info.sha256Fingerprint) },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -293,7 +302,7 @@ private fun ConnectActions(
 
         // A top-level failure blocks the flow, so retry is its own full-width button rather than
         // a tap on the banner (ux-design: Patterns).
-        is ConnectUiState.Error -> ThumbZone {
+        is ConnectUiState.Error -> ThumbZone(formScroll) {
             Button(
                 onClick = onReset,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -305,9 +314,11 @@ private fun ConnectActions(
 // The slot's frame: the 24 dp screen margin, and a 32 dp group break away from the scroll region
 // above - 8 dp of its bottom padding plus 24 dp here, group breaks being twice the in-group gap
 // (ux-design: Spacing). Only wraps a state that has an action, so the actionless one leaves no
-// empty band along the bottom edge.
+// empty band along the bottom edge - and draws no scroll boundary, which marks a region
+// continuing behind an action (ux-design: Patterns, "Pinned actions").
 @Composable
-private fun ThumbZone(content: @Composable ColumnScope.() -> Unit) {
+private fun ThumbZone(formScroll: ScrollState, content: @Composable ColumnScope.() -> Unit) {
+    ScrollBoundary(formScroll)
     Column(
         modifier = Modifier
             .padding(horizontal = 24.dp)

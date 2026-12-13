@@ -1,0 +1,1 @@
+The screen where you enter your server address now shows when there is more below. On a short screen, with the keyboard open or with large text, it could end right above "Connect" with no sign that the form carried on behind the button. A thin line above the button now marks it, the same way the sign-in screen does, and goes away once you have scrolled to the end.
