@@ -57,6 +57,7 @@ object WireFixtures {
      * A single `LibraryItemSummary` wire object (cover/progress omitted by default - both
      * optional). [coverUrl] is origin-relative on the wire
      * (e.g. `/v2/library/items/i1/cover`); the client resolves it against its base URL.
+     * [progressPositionSeconds] adds an unfinished `progress` member.
      */
     fun libraryItemSummaryJson(
         id: String = "i1",
@@ -64,10 +65,12 @@ object WireFixtures {
         author: String? = "J. R. R. Tolkien",
         durationSeconds: Double = 39_600.0,
         coverUrl: String? = null,
+        progressPositionSeconds: Double? = null,
     ): String {
         val a = author?.let { ""","author":"${esc(it)}"""" } ?: ""
         val c = coverUrl?.let { ""","coverUrl":"${esc(it)}"""" } ?: ""
-        return """{"id":"${esc(id)}","title":"${esc(title)}"$a$c,"durationSeconds":$durationSeconds}"""
+        val p = progressPositionSeconds?.let { ""","progress":{"positionSeconds":$it,"isFinished":false}""" } ?: ""
+        return """{"id":"${esc(id)}","title":"${esc(title)}"$a$c,"durationSeconds":$durationSeconds$p}"""
     }
 
     /** A `GET /v2/library/items` response body (a `LibraryItemPage`). */
