@@ -45,6 +45,12 @@ fun ComposeTestRule.awaitContentDescription(cd: String, timeoutMillis: Long = DE
         onAllNodesWithContentDescription(cd).fetchSemanticsNodes().isNotEmpty()
     }
 
+/** Waits until no node carries [tag], searching the unmerged tree so tags inside merged rows count. */
+fun ComposeTestRule.awaitTagGone(tag: String, timeoutMillis: Long = DEFAULT_TIMEOUT_MS) =
+    awaitCondition("no node with testTag '$tag'", timeoutMillis) {
+        onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+    }
+
 /** Waits for [condition], and on timeout fails with the rendered screen instead of a bare timeout. */
 private fun ComposeTestRule.awaitCondition(
     description: String,

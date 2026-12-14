@@ -31,15 +31,21 @@ class RatatoskrDispatcher(
     private val sessionDurationSeconds: Double = 600.0,
     /** Optional embedded `LibraryItemSummary` JSON for the session's `item` member. */
     private val sessionItemJson: String? = null,
+    // Low default against a long duration (see session()) so the seek test can move the slider
+    // to a distinct value; a maxed-out slider would clamp SetProgress to a no-op.
+    sessionPositionSeconds: Double = 30.0,
+    // Whether GET /v2/sessions/current reports a session before any PUT started one. False
+    // models a server with nothing playing yet: 404 until the flow starts playback.
+    sessionActiveAtStart: Boolean = true,
+    /** The cover proxy's PNG body for an item id. */
+    private val cover: (itemId: String) -> ByteArray = { COVER_PNG },
 ) : Dispatcher() {
 
     @Volatile private var state = "playing"
-    // Low start position against a long duration (see session()) so the seek test can move the
-    // slider to a distinct value; a maxed-out slider would clamp SetProgress to a no-op.
-    @Volatile private var position = 30.0
+    @Volatile private var position = sessionPositionSeconds
     // Once stopped (DELETE), a real server reports no active session; mirror that so a stray
     // poll after Stop gets 404, not a revived session.
-    @Volatile private var ended = false
+    @Volatile private var ended = !sessionActiveAtStart
 
     // When set, every authenticated request answers 401 with this code, standing in for a dead
     // Ratatoskr token (SPEC section 5). A fresh /v2/auth/login clears it - re-login mints a working
@@ -76,10 +82,11 @@ class RatatoskrDispatcher(
             // The cover proxy: real PNG bytes so Coil decodes and renders them.
             path.startsWith("/v2/library/items/") && path.endsWith("/cover") -> {
                 lastCoverRequest = request
+                val itemId = path.removePrefix("/v2/library/items/").removeSuffix("/cover")
                 MockResponse()
                     .setResponseCode(200)
                     .setHeader("Content-Type", "image/png")
-                    .setBody(okio.Buffer().write(COVER_PNG))
+                    .setBody(okio.Buffer().write(cover(itemId)))
             }
             // A library item tap navigates to the speaker picker, so the item-detail endpoint
             // is not part of the happy path; answer defensively.
