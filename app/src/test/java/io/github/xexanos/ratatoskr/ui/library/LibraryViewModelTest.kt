@@ -984,4 +984,64 @@ class LibraryViewModelTest {
         assertEquals(2, receivedShelfLimits.size)
         assertTrue(!viewModel.uiState.value.shelfStale)
     }
+
+    @Test
+    fun `the active to none edge while a search load is in flight still marks the shelf stale`() = runTest(dispatcher) {
+        val shelfFetches = AtomicInteger(0)
+        val sessionEnded = AtomicBoolean(false)
+        val searchRequested = CountDownLatch(1)
+        val searchBlocked = CountDownLatch(1)
+        dispatchLibrarySessionAndSpeakers(
+            shelf = {
+                if (shelfFetches.incrementAndGet() == 1) {
+                    defaultShelfResponse()
+                } else {
+                    jsonResponse(
+                        WireFixtures.inProgressShelfJson(
+                            items = listOf(WireFixtures.libraryItemSummaryJson(id = "s2", title = "just finished")),
+                        ),
+                    )
+                }
+            },
+            items = { request ->
+                val q = request.requestUrl?.queryParameter("q")
+                if (q != null) {
+                    searchRequested.countDown()
+                    searchBlocked.await()
+                }
+                jsonResponse(WireFixtures.libraryPageJson(items = listOf(WireFixtures.libraryItemSummaryJson(title = q ?: "all"))))
+            },
+            session = {
+                if (sessionEnded.get()) {
+                    MockResponse().setResponseCode(404)
+                        .setBody("""{"code":"no_active_session","message":"Nothing playing"}""")
+                } else {
+                    jsonResponse(WireFixtures.sessionJson(state = "playing"))
+                }
+            },
+        )
+        val connectionManager = trustedConnectionManager()
+        val sessionManager = SessionManager(connectionManager)
+        val viewModel = libraryViewModel(connectionManager, sessionManager)
+        settleState { viewModel.uiState.value.shelfItems.isNotEmpty() }
+        sessionManager.poll()
+        settleState { viewModel.uiState.value.miniPlayer != null }
+
+        viewModel.search("cat")
+        settleState { searchRequested.count == 0L }
+
+        sessionEnded.set(true)
+        sessionManager.poll() // active -> none while the "cat" page is still on the wire
+        settleState { viewModel.uiState.value.shelfStale }
+
+        searchBlocked.countDown()
+        settleState { viewModel.uiState.value.items.singleOrNull()?.title == "cat" }
+        assertTrue(viewModel.uiState.value.shelfStale)
+
+        viewModel.search("")
+        settleState { viewModel.uiState.value.shelfItems.map { it.title } == listOf("just finished") }
+
+        assertEquals(2, receivedShelfLimits.size)
+        assertTrue(!viewModel.uiState.value.shelfStale)
+    }
 }

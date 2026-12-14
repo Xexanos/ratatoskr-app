@@ -340,10 +340,6 @@ class LibraryViewModel(
         _uiState.value =
             if (showAsRefresh) _uiState.value.copy(refreshing = true, refreshError = null)
             else _uiState.value.copy(loading = true, error = null)
-        // A stale shelf (the active -> none edge fired mid-search, issue #52) only matters while
-        // a query is active; a query == null reload either just consumed it below or it was
-        // never set to begin with, so it always lands false here.
-        val nextShelfStale = if (query != null) _uiState.value.shelfStale else false
         val client = connectionManager.client()
         if (client == null) {
             // Same rule as the failure branch below: a refresh over an existing list keeps the
@@ -353,8 +349,7 @@ class LibraryViewModel(
                 else LibraryUiState(
                     error = UiError.NoServer,
                     shelfItems = _uiState.value.shelfItems,
-                    shelfStale = nextShelfStale,
-                ).withSessionStateOf(_uiState.value)
+                ).withSessionStateOf(_uiState.value, query)
             return
         }
         // The shelf is never fetched while a query is active: search results get the full
@@ -386,8 +381,7 @@ class LibraryViewModel(
                         nextCursor = pageResult.data.nextCursor,
                         shelfItems = shelfItems,
                         shelfError = shelfError,
-                        shelfStale = nextShelfStale,
-                    ).withSessionStateOf(_uiState.value)
+                    ).withSessionStateOf(_uiState.value, query)
                 is ApiResult.Failure ->
                     if (showAsRefresh) {
                         // A refresh over an existing list failed: keep the list, report via a
@@ -397,8 +391,7 @@ class LibraryViewModel(
                             refreshError = UiError.Domain(pageResult.error),
                             shelfItems = shelfItems,
                             shelfError = shelfError,
-                            shelfStale = nextShelfStale,
-                        )
+                        ).withSessionStateOf(_uiState.value, query)
                     } else {
                         // The full-screen error owns the whole screen (its retry refetches the
                         // shelf too), so the shelf slot's own error row is never raised with it
@@ -406,21 +399,28 @@ class LibraryViewModel(
                         LibraryUiState(
                             error = UiError.Domain(pageResult.error),
                             shelfItems = shelfItems,
-                            shelfStale = nextShelfStale,
-                        ).withSessionStateOf(_uiState.value)
+                        ).withSessionStateOf(_uiState.value, query)
                     }
             }
         }
     }
 
     /**
-     * The mini player and its snackbar ride the shared session state, not the reload pipeline,
-     * and the session collector can update them while a fetch in [load] is suspended. So every
-     * rebuild in [load] takes them from the state current at write time, never from a capture
-     * taken before the fetch (issue #197).
+     * The mini player, its snackbar and the shelf-staleness flag are written by the session
+     * collector, not the reload pipeline, and that collector can run while a fetch in [load] is
+     * suspended. So every rebuild in [load] takes them from the state current at write time,
+     * never from a capture taken before the fetch (issue #197).
+     *
+     * A stale shelf (the active -> none edge fired mid-search, issue #52) only matters while a
+     * query is active; a query == null reload either just consumed it or it was never set, so
+     * it always lands false there.
      */
-    private fun LibraryUiState.withSessionStateOf(current: LibraryUiState) =
-        copy(miniPlayer = current.miniPlayer, miniPlayerCommandError = current.miniPlayerCommandError)
+    private fun LibraryUiState.withSessionStateOf(current: LibraryUiState, query: String?) =
+        copy(
+            miniPlayer = current.miniPlayer,
+            miniPlayerCommandError = current.miniPlayerCommandError,
+            shelfStale = query != null && current.shelfStale,
+        )
 
     private suspend fun loadNextPage(query: String?) {
         val cursor = _uiState.value.nextCursor ?: return
