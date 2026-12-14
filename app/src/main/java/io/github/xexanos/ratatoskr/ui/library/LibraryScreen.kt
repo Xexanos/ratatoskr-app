@@ -340,11 +340,6 @@ class LibraryViewModel(
         _uiState.value =
             if (showAsRefresh) _uiState.value.copy(refreshing = true, refreshError = null)
             else _uiState.value.copy(loading = true, error = null)
-        // The mini player and its snackbar are independent of the browse list/shelf reload
-        // below (they ride the shared session state, not this pipeline) - every reconstruction
-        // in this function carries them through unchanged rather than resetting to defaults.
-        val miniPlayer = _uiState.value.miniPlayer
-        val miniPlayerCommandError = _uiState.value.miniPlayerCommandError
         // A stale shelf (the active -> none edge fired mid-search, issue #52) only matters while
         // a query is active; a query == null reload either just consumed it below or it was
         // never set to begin with, so it always lands false here.
@@ -359,9 +354,7 @@ class LibraryViewModel(
                     error = UiError.NoServer,
                     shelfItems = _uiState.value.shelfItems,
                     shelfStale = nextShelfStale,
-                    miniPlayer = miniPlayer,
-                    miniPlayerCommandError = miniPlayerCommandError,
-                )
+                ).withSessionStateOf(_uiState.value)
             return
         }
         // The shelf is never fetched while a query is active: search results get the full
@@ -394,9 +387,7 @@ class LibraryViewModel(
                         shelfItems = shelfItems,
                         shelfError = shelfError,
                         shelfStale = nextShelfStale,
-                        miniPlayer = miniPlayer,
-                        miniPlayerCommandError = miniPlayerCommandError,
-                    )
+                    ).withSessionStateOf(_uiState.value)
                 is ApiResult.Failure ->
                     if (showAsRefresh) {
                         // A refresh over an existing list failed: keep the list, report via a
@@ -416,13 +407,20 @@ class LibraryViewModel(
                             error = UiError.Domain(pageResult.error),
                             shelfItems = shelfItems,
                             shelfStale = nextShelfStale,
-                            miniPlayer = miniPlayer,
-                            miniPlayerCommandError = miniPlayerCommandError,
-                        )
+                        ).withSessionStateOf(_uiState.value)
                     }
             }
         }
     }
+
+    /**
+     * The mini player and its snackbar ride the shared session state, not the reload pipeline,
+     * and the session collector can update them while a fetch in [load] is suspended. So every
+     * rebuild in [load] takes them from the state current at write time, never from a capture
+     * taken before the fetch (issue #197).
+     */
+    private fun LibraryUiState.withSessionStateOf(current: LibraryUiState) =
+        copy(miniPlayer = current.miniPlayer, miniPlayerCommandError = current.miniPlayerCommandError)
 
     private suspend fun loadNextPage(query: String?) {
         val cursor = _uiState.value.nextCursor ?: return

@@ -801,6 +801,34 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun `a session arriving while the initial load is in flight survives the load`() = runTest(dispatcher) {
+        // Paused, so no later poll would bring the mini player back: an identical snapshot is
+        // never re-emitted by the session StateFlow (issue #197).
+        val pageBlocked = CountDownLatch(1)
+        dispatchLibrarySessionAndSpeakers(
+            items = {
+                pageBlocked.await()
+                jsonResponse(WireFixtures.libraryPageJson(items = listOf(WireFixtures.libraryItemSummaryJson(title = "all"))))
+            },
+            session = { jsonResponse(WireFixtures.sessionJson(state = "paused")) },
+        )
+        val connectionManager = trustedConnectionManager()
+        val sessionManager = SessionManager(connectionManager)
+        val viewModel = libraryViewModel(connectionManager, sessionManager)
+        settleState { viewModel.uiState.value.loading }
+
+        sessionManager.poll()
+        settleState { viewModel.uiState.value.miniPlayer?.speakerName != null }
+        assertTrue(viewModel.uiState.value.loading)
+
+        pageBlocked.countDown()
+        settleState { viewModel.uiState.value.items.isNotEmpty() }
+
+        assertEquals(PlaybackState.PAUSED, viewModel.uiState.value.miniPlayer?.session?.state)
+        assertEquals("Living Room", viewModel.uiState.value.miniPlayer?.speakerName)
+    }
+
+    @Test
     fun `toggling the mini player pauses a playing session`() = runTest(dispatcher) {
         dispatchLibrarySessionAndSpeakers(
             session = { request ->
