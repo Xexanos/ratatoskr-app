@@ -66,8 +66,8 @@ fun EmptyState(
  * ERR), so a caller cannot render this without offering one.
  *
  * Announced when it appears, as the **error screen** entry in CONTEXT.md lays down: the title and
- * body as one message, the retry left as its own button. It does not move focus, not even after a
- * retry; the same entry says why.
+ * body as one message, the retry left as its own button. It never moves focus; the same entry says
+ * why.
  */
 @Composable
 fun ErrorState(

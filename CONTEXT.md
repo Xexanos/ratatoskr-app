@@ -99,10 +99,9 @@ The centred report that takes the place of a screen's content when its load fail
 nothing to show, with a retry where the screen can reload. Announced when it appears, like an
 error banner: it replaces the loader after the screen has opened, on first load as much as after
 a retry, so normal traversal has already passed it. The retry is not part of the announcement.
-It does not move focus when it appears, on first load or after a retry: the announcement reports
-the outcome, and the retry is reached again in normal traversal. A screen reader's focus cannot
-be placed reliably, and an attempt would compete with the announcement and could cut off the
-reason.
+It never moves focus: the announcement reports the outcome, and the retry stays where normal
+traversal reaches it. A screen reader's focus cannot be placed reliably, and an attempt would
+compete with the announcement and could cut off the reason.
 _Avoid_: error page, full-screen banner, empty state (emptiness is not a failure and is never
 announced)
 
