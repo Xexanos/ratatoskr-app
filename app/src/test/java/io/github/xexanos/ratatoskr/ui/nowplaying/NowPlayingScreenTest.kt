@@ -30,9 +30,10 @@ import java.io.IOException
 import java.time.OffsetDateTime
 
 /**
- * That a failed transport command announces itself (issue #132). A golden freezes the frame but
- * not the live region, and the accessibility-framework checks read a live region as a behaviour
- * rather than a structural violation - so nothing else in the suite notices it disappearing.
+ * That a failed transport command announces itself (issue #132), and so does a failure with no
+ * session to show (issue #151). A golden freezes the frame but not the live region, and the
+ * accessibility-framework checks read a live region as a behaviour rather than a structural
+ * violation - so nothing else in the suite notices it disappearing.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -53,7 +54,7 @@ class NowPlayingScreenTest {
         updatedAt = OffsetDateTime.parse("2026-07-04T12:00:00Z"),
     )
 
-    private fun nowPlaying(error: UiError?) {
+    private fun nowPlaying(error: UiError?, session: Session? = this.session) {
         compose.setContent {
             RatatoskrTheme {
                 NowPlayingScreen(
@@ -86,6 +87,24 @@ class NowPlayingScreenTest {
     @Test
     fun `a session without a failure announces nothing`() {
         nowPlaying(error = null)
+
+        liveRegions().assertCountEquals(0)
+    }
+
+    @Test
+    fun `a failure with no session announces itself`() {
+        nowPlaying(error = UiError.Domain(RatatoskrError.Network(IOException())), session = null)
+
+        liveRegions().assertCountEquals(1)
+        liveRegions()[0].assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite),
+        )
+        liveRegions()[0].assert(hasText(str(R.string.error_network)))
+    }
+
+    @Test
+    fun `nothing playing announces nothing`() {
+        nowPlaying(error = null, session = null)
 
         liveRegions().assertCountEquals(0)
     }

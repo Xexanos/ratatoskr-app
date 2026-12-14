@@ -25,6 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.xexanos.ratatoskr.R
@@ -48,18 +51,22 @@ fun EmptyState(
     iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
     title = title,
     body = body,
+    announce = false,
     onRetry = onRetry,
     modifier = modifier,
 )
 
 /**
- * The full-screen counterpart of [InlineBanner]: a screen that has nothing to show because its
- * load failed, which stays a centred message with its own retry rather than a tonal card
- * (deliberately outside the banner component - see its KDoc). [title] names whose state it
- * mirrors ("Couldn't load speakers"), [body] carries the reason from [UiError.text].
+ * The **error screen**, the full-screen counterpart of [InlineBanner]: a screen that has nothing
+ * to show because its load failed, which stays a centred message with its own retry rather than a
+ * tonal card (deliberately outside the banner component - see its KDoc). [title] names whose
+ * state it mirrors ("Couldn't load speakers"), [body] carries the reason from [UiError.text].
  *
  * [onRetry] is required, not nullable - "Retry is always the first offered action" (ux-design,
  * ERR), so a caller cannot render this without offering one.
+ *
+ * Announced when it appears, as the **error screen** entry in CONTEXT.md lays down: the title and
+ * body as one message, the retry left as its own button.
  */
 @Composable
 fun ErrorState(
@@ -74,6 +81,7 @@ fun ErrorState(
     iconTint = MaterialTheme.colorScheme.error,
     title = title,
     body = body,
+    announce = true,
     onRetry = onRetry,
     modifier = modifier,
 )
@@ -92,14 +100,21 @@ private fun CenteredState(
     iconTint: Color,
     title: String,
     body: String,
+    announce: Boolean,
     onRetry: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    // The button merges its own semantics, so merging here takes in only the title and body.
+    val announcement = if (announce) {
+        Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+    } else {
+        Modifier
+    }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 32.dp),
+            modifier = Modifier.padding(horizontal = 32.dp).then(announcement),
         ) {
             Icon(
                 icon,

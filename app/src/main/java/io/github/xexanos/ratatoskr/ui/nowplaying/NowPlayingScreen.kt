@@ -39,6 +39,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -191,11 +194,18 @@ fun NowPlayingScreen(
 
             session == null ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    // An error screen without a title or retry - see CONTEXT.md.
+                    val announce = if (state.error != null) {
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    } else {
+                        Modifier
+                    }
                     Text(
                         state.error?.text() ?: stringResource(R.string.nowplaying_nothing_playing),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
+                        modifier = announce,
                     )
                 }
 
