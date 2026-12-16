@@ -12,7 +12,9 @@ plugins {
 android {
     namespace = "io.github.xexanos.ratatoskr.network"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 1
+        }
     }
 
     defaultConfig {

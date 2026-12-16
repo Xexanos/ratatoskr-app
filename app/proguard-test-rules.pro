@@ -13,3 +13,6 @@
 # coil-test's transitive com.google.android.material references appcompat's DrawableWrapper;
 # appcompat is not on the test APK's runtime classpath and no test reaches that code path.
 -dontwarn androidx.appcompat.graphics.drawable.DrawableWrapper
+# Guava 32 (via ui-test-junit4-accessibility) references AnnotatedType in its reflection helpers;
+# Android does not ship that class and no test reaches that code path.
+-dontwarn java.lang.reflect.AnnotatedType
