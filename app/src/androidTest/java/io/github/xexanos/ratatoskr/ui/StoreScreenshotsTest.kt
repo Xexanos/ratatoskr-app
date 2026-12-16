@@ -124,10 +124,6 @@ class StoreScreenshotsTest {
             sessionDurationSeconds = played.durationSeconds,
             sessionPositionSeconds = playedPositionSeconds,
             sessionItemJson = played.json(),
-            // Nothing plays until the flow starts it, as on a real server. A session reported
-            // from the first poll on would race the library's initial load, which can drop the
-            // mini player; with an unchanging session, no later poll would bring it back.
-            sessionActiveAtStart = false,
             cover = { id -> byId[id]?.cover ?: error("no generated cover for item $id") },
         )
     }
