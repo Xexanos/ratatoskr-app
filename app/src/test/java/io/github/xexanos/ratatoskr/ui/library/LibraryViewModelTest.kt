@@ -801,6 +801,34 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun `a session arriving while the initial load is in flight survives the load`() = runTest(dispatcher) {
+        // Paused, so no later poll would bring the mini player back: an identical snapshot is
+        // never re-emitted by the session StateFlow (issue #197).
+        val pageBlocked = CountDownLatch(1)
+        dispatchLibrarySessionAndSpeakers(
+            items = {
+                pageBlocked.await()
+                jsonResponse(WireFixtures.libraryPageJson(items = listOf(WireFixtures.libraryItemSummaryJson(title = "all"))))
+            },
+            session = { jsonResponse(WireFixtures.sessionJson(state = "paused")) },
+        )
+        val connectionManager = trustedConnectionManager()
+        val sessionManager = SessionManager(connectionManager)
+        val viewModel = libraryViewModel(connectionManager, sessionManager)
+        settleState { viewModel.uiState.value.loading }
+
+        sessionManager.poll()
+        settleState { viewModel.uiState.value.miniPlayer?.speakerName != null }
+        assertTrue(viewModel.uiState.value.loading)
+
+        pageBlocked.countDown()
+        settleState { viewModel.uiState.value.items.isNotEmpty() }
+
+        assertEquals(PlaybackState.PAUSED, viewModel.uiState.value.miniPlayer?.session?.state)
+        assertEquals("Living Room", viewModel.uiState.value.miniPlayer?.speakerName)
+    }
+
+    @Test
     fun `toggling the mini player pauses a playing session`() = runTest(dispatcher) {
         dispatchLibrarySessionAndSpeakers(
             session = { request ->
@@ -954,6 +982,125 @@ class LibraryViewModelTest {
         settleState { viewModel.uiState.value.shelfItems.map { it.title } == listOf("just finished") }
 
         assertEquals(2, receivedShelfLimits.size)
+        assertTrue(!viewModel.uiState.value.shelfStale)
+    }
+
+    @Test
+    fun `the active to none edge while a search load is in flight still marks the shelf stale`() = runTest(dispatcher) {
+        val shelfFetches = AtomicInteger(0)
+        val sessionEnded = AtomicBoolean(false)
+        val searchRequested = CountDownLatch(1)
+        val searchBlocked = CountDownLatch(1)
+        dispatchLibrarySessionAndSpeakers(
+            shelf = {
+                if (shelfFetches.incrementAndGet() == 1) {
+                    defaultShelfResponse()
+                } else {
+                    jsonResponse(
+                        WireFixtures.inProgressShelfJson(
+                            items = listOf(WireFixtures.libraryItemSummaryJson(id = "s2", title = "just finished")),
+                        ),
+                    )
+                }
+            },
+            items = { request ->
+                val q = request.requestUrl?.queryParameter("q")
+                if (q != null) {
+                    searchRequested.countDown()
+                    searchBlocked.await()
+                }
+                jsonResponse(WireFixtures.libraryPageJson(items = listOf(WireFixtures.libraryItemSummaryJson(title = q ?: "all"))))
+            },
+            session = {
+                if (sessionEnded.get()) {
+                    MockResponse().setResponseCode(404)
+                        .setBody("""{"code":"no_active_session","message":"Nothing playing"}""")
+                } else {
+                    jsonResponse(WireFixtures.sessionJson(state = "playing"))
+                }
+            },
+        )
+        val connectionManager = trustedConnectionManager()
+        val sessionManager = SessionManager(connectionManager)
+        val viewModel = libraryViewModel(connectionManager, sessionManager)
+        settleState { viewModel.uiState.value.shelfItems.isNotEmpty() }
+        sessionManager.poll()
+        settleState { viewModel.uiState.value.miniPlayer != null }
+
+        viewModel.search("cat")
+        settleState { searchRequested.count == 0L }
+
+        sessionEnded.set(true)
+        sessionManager.poll() // active -> none while the "cat" page is still on the wire
+        settleState { viewModel.uiState.value.shelfStale }
+
+        searchBlocked.countDown()
+        settleState { viewModel.uiState.value.items.singleOrNull()?.title == "cat" }
+        assertTrue(viewModel.uiState.value.shelfStale)
+
+        viewModel.search("")
+        settleState { viewModel.uiState.value.shelfItems.map { it.title } == listOf("just finished") }
+
+        assertEquals(2, receivedShelfLimits.size)
+        assertTrue(!viewModel.uiState.value.shelfStale)
+    }
+
+    @Test
+    fun `the active to none edge while a full reload is in flight refetches the shelf once it lands`() = runTest(dispatcher) {
+        val sessionEnded = AtomicBoolean(false)
+        val reloadPageRequested = CountDownLatch(1)
+        val reloadPageBlocked = CountDownLatch(1)
+        val pageRequests = AtomicInteger(0)
+        dispatchLibrarySessionAndSpeakers(
+            // The shelf reflects the session's end only for a request that arrives after it.
+            shelf = {
+                if (sessionEnded.get()) {
+                    jsonResponse(
+                        WireFixtures.inProgressShelfJson(
+                            items = listOf(WireFixtures.libraryItemSummaryJson(id = "s2", title = "just finished")),
+                        ),
+                    )
+                } else {
+                    defaultShelfResponse()
+                }
+            },
+            items = {
+                if (pageRequests.incrementAndGet() == 2) {
+                    reloadPageRequested.countDown()
+                    reloadPageBlocked.await()
+                }
+                jsonResponse(WireFixtures.libraryPageJson(items = listOf(WireFixtures.libraryItemSummaryJson(title = "all"))))
+            },
+            session = {
+                if (sessionEnded.get()) {
+                    MockResponse().setResponseCode(404)
+                        .setBody("""{"code":"no_active_session","message":"Nothing playing"}""")
+                } else {
+                    jsonResponse(WireFixtures.sessionJson(state = "playing"))
+                }
+            },
+        )
+        val connectionManager = trustedConnectionManager()
+        val sessionManager = SessionManager(connectionManager)
+        val viewModel = libraryViewModel(connectionManager, sessionManager)
+        settleState { viewModel.uiState.value.shelfItems.isNotEmpty() }
+        sessionManager.poll()
+        settleState { viewModel.uiState.value.miniPlayer != null }
+
+        // Pull-to-refresh: its shelf request has already been answered with the pre-end shelf,
+        // its page is still on the wire when the session ends.
+        viewModel.refresh()
+        settleState { reloadPageRequested.count == 0L && receivedShelfLimits.size == 2 }
+        sessionEnded.set(true)
+        sessionManager.poll()
+        settleState { viewModel.uiState.value.miniPlayer == null }
+        assertTrue(viewModel.uiState.value.refreshing)
+
+        reloadPageBlocked.countDown()
+        settleState { viewModel.uiState.value.shelfItems.map { it.title } == listOf("just finished") }
+
+        assertEquals(3, receivedShelfLimits.size)
+        assertTrue(!viewModel.uiState.value.refreshing)
         assertTrue(!viewModel.uiState.value.shelfStale)
     }
 }
