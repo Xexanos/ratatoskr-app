@@ -42,9 +42,9 @@ val LocalCoverImageLoader = staticCompositionLocalOf<ImageLoader> {
 }
 
 /**
- * The one cover-art tile every surface renders (library rows, the continue-listening shelf,
- * now-playing): the server-scaled cover when it loads, and two quiet tiles before and instead
- * of it (ux-design: placeholders, decided in issue #78):
+ * The one cover-art tile every surface renders (library rows, the continue-listening shelf, the
+ * mini player, now-playing): the server-scaled cover when it loads, and two quiet tiles before
+ * and instead of it (ux-design: placeholders, decided in issue #78):
  *
  * - the loading tile: the bare tonal surface, plus a small spinner once a load has been in
  *   flight long enough to matter (the KnotLoader delay convention; never under reduced motion).
@@ -64,12 +64,10 @@ val LocalCoverImageLoader = staticCompositionLocalOf<ImageLoader> {
  * `?h=` follows from that measured height via [CoverHeightInterceptor] - callers cannot
  * introduce drifting size constants.
  *
- * [contentScale] is how the artwork sits in the square tile, the one thing that differs by
- * surface (ux-design: cover fit, issue #97). The default [ContentScale.Fit] letterboxes
- * non-square art onto the tonal surface - fully visible, aspect ratio kept, tonal bands in the
- * unused space - which is what the small list-row and shelf covers want, where a center-crop
- * silently ate a portrait cover's top and bottom. A square cover fills the tile edge to edge
- * either way. Now Playing passes [ContentScale.Crop] for its large full-bleed tile.
+ * No content-scale parameter either: every surface shows the whole cover (ux-design: cover fit).
+ * Non-square art is letterboxed onto the tonal surface - aspect ratio kept, tonal bands in the
+ * unused space - because a center-crop silently eats a portrait cover's top and bottom. A square
+ * cover fills the tile edge to edge.
  */
 @Composable
 fun CoverImage(
@@ -79,7 +77,6 @@ fun CoverImage(
     shape: Shape = MaterialTheme.shapes.small,
     shadowElevation: Dp = 0.dp,
     tonalElevation: Dp = 0.dp,
-    contentScale: ContentScale = ContentScale.Fit,
 ) {
     Surface(
         modifier = modifier,
@@ -102,7 +99,7 @@ fun CoverImage(
                     .build(),
                 imageLoader = LocalCoverImageLoader.current,
                 contentDescription = null,
-                contentScale = contentScale,
+                contentScale = ContentScale.Fit,
                 loading = { LoadingTile(withSpinner = !reducedMotion) },
                 error = { state ->
                     val isNoCover = (state.result.throwable as? HttpException)?.response?.code == 404

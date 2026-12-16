@@ -59,7 +59,8 @@ Robolectric: it does not fail - the very regression the canary exists to catch.
 - The **loaded**-cover state is the one state no public seam can golden: neither a fake loader
   nor coil's preview handler delivers a success state onto the paused-clock frame (falsified
   twice in the issue #100 prototype). Its goldens render a synthetic bitmap through a plain
-  `Image` with the same fit — they prove the letterbox treatment, not `CoverImage`'s
-  `contentScale` default. Do not "fix" this by widening visibility.
+  `Image` with the same fit — they prove how the letterbox looks, not that `CoverImage` applies
+  it; `CoverImageFitTest` checks that on the real composable, with the clock running. Do not
+  "fix" this by widening visibility.
 - Snackbars stay in hosts and are not golden-covered; making them previewable would push Compose
   infrastructure types into screen signatures (revisit as its own decision if wanted).
