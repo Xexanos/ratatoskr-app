@@ -1,0 +1,1 @@
+The Now Playing screen now shows the whole cover. Until now its large tile cropped any cover that is not square, so a tall one lost its top and bottom there, although the library list showed it in full. It now keeps its proportions, with the tile's background filling the space beside it, just like in the library and the mini player. Square covers still fill the tile as before.

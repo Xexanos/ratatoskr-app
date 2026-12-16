@@ -7,6 +7,7 @@ package io.github.xexanos.ratatoskr.ui.common
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,7 +44,7 @@ import kotlinx.coroutines.awaitCancellation
 //  - loaded   -> a synthetic bitmap through an Image with the same Surface + ContentScale.Fit.
 //    This one stays a stand-in: no loader delivers a success state onto the paused-clock frame
 //    (verified against both a fake loader and coil's preview handler, issue #100), so the golden
-//    proves the Fit treatment, not CoverImage's contentScale default.
+//    proves how the letterbox looks, not that CoverImage applies it - CoverImageFitTest does that.
 
 private const val ROW_TILE_DP = 56 // list-row / shelf cover
 private const val NOW_PLAYING_TILE_DP = 260 // now-playing cover
@@ -138,23 +139,45 @@ private fun sampleCoverBitmap(widthPx: Int, heightPx: Int, fill: Color, mark: Co
     return bitmap
 }
 
-// Goldens for the Fit treatment (CoverImage's KDoc) at row size, in the two aspect ratios: a
-// portrait 2:3 cover must show tonal bands to the sides and a round disc; a square one must fill
-// edge to edge.
+// The artwork as CoverImage places it (its KDoc), in the two aspect ratios: a portrait cover must
+// show tonal bands to the sides and a round disc; a square one must fill edge to edge.
+@Composable
+private fun SampleCover(widthPx: Int, heightPx: Int) {
+    val fill = MaterialTheme.colorScheme.primary
+    val mark = MaterialTheme.colorScheme.onPrimary
+    val bitmap = remember(widthPx, heightPx, fill, mark) {
+        sampleCoverBitmap(widthPx, heightPx, fill, mark)
+    }
+    Image(
+        bitmap = bitmap,
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
 @Composable
 private fun SampleCoverTile(dark: Boolean, widthPx: Int, heightPx: Int) {
-    CoverTilePreview(dark = dark, sizeDp = ROW_TILE_DP) {
-        val fill = MaterialTheme.colorScheme.primary
-        val mark = MaterialTheme.colorScheme.onPrimary
-        val bitmap = remember(widthPx, heightPx, fill, mark) {
-            sampleCoverBitmap(widthPx, heightPx, fill, mark)
+    CoverTilePreview(dark = dark, sizeDp = ROW_TILE_DP) { SampleCover(widthPx, heightPx) }
+}
+
+// The now-playing framing: the large tile's own corners and elevation (NowPlayingScreen's
+// CoverArt), on the screen background with room around it, so the bands are judged together with
+// the rounded corners and the shadow they sit in.
+@Composable
+private fun NowPlayingSampleCoverTile(dark: Boolean, widthPx: Int, heightPx: Int) {
+    RatatoskrTheme(darkTheme = dark) {
+        Surface {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shadowElevation = 8.dp,
+                tonalElevation = 2.dp,
+                modifier = Modifier.padding(24.dp).size(NOW_PLAYING_TILE_DP.dp),
+            ) {
+                SampleCover(widthPx, heightPx)
+            }
         }
-        Image(
-            bitmap = bitmap,
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize(),
-        )
     }
 }
 
@@ -177,3 +200,23 @@ internal fun CoverSquare56LightPreview() =
 @Composable
 internal fun CoverSquare56DarkPreview() =
     SampleCoverTile(dark = true, widthPx = 60, heightPx = 60)
+
+@Preview(name = "Cover portrait 260dp light")
+@Composable
+internal fun CoverPortrait260LightPreview() =
+    NowPlayingSampleCoverTile(dark = false, widthPx = 400, heightPx = 600)
+
+@Preview(name = "Cover portrait 260dp dark")
+@Composable
+internal fun CoverPortrait260DarkPreview() =
+    NowPlayingSampleCoverTile(dark = true, widthPx = 400, heightPx = 600)
+
+@Preview(name = "Cover square 260dp light")
+@Composable
+internal fun CoverSquare260LightPreview() =
+    NowPlayingSampleCoverTile(dark = false, widthPx = 600, heightPx = 600)
+
+@Preview(name = "Cover square 260dp dark")
+@Composable
+internal fun CoverSquare260DarkPreview() =
+    NowPlayingSampleCoverTile(dark = true, widthPx = 600, heightPx = 600)
